@@ -140,12 +140,12 @@ fn main() {
     // 11 ownership checks: exact match vs hash mismatch vs each annotation field spoofed.
     for k in 11 {
         let item = cloud_controller::ObjectItem {
-            ns: "kube-system", name: "cm", uid: "u1", version: "1",
-            hash: if k == 1 { "0000000000000000000000000000000000000000" } else if k == 2 { "" } else { ow.hash[..] },
-            set_id: if k == 3 || k == 7 { "other-set" } else { ow.set_id[..] },
-            owner_gvk: if k == 4 || k == 8 { "v1, Kind=Secret" } else { ow.owner_gvk[..] },
-            owner_name: if k == 5 || k == 9 { "other" } else { ow.owner_name[..] },
-            owner_ns: if k == 6 || k == 10 { "default" } else { ow.owner_ns[..] },
+            ns:          "kube-system", name: "cm", uid: "u1", version: "1",
+            hash:        if k == 1 { "0000000000000000000000000000000000000000" } else if k == 2 { "" } else { ow.hash[..] },
+            set_id:      if k == 3 || k == 7 { "other-set" } else { ow.set_id[..] },
+            owner_gvk:   if k == 4 || k == 8 { "v1, Kind=Secret" } else { ow.owner_gvk[..] },
+            owner_name:  if k == 5 || k == 9 { "other" } else { ow.owner_name[..] },
+            owner_ns:    if k == 6 || k == 10 { "default" } else { ow.owner_ns[..] },
             prune_false: false,
         };
         law(n, k == 0, cloud_controller::objectset_owned(ow, item), true); n += 1;
@@ -156,17 +156,17 @@ fn main() {
         var existing: cloud_controller::ObjectItem[>..] = [];
         if in_e == 1 {
             existing.push(cloud_controller::ObjectItem {
-                ns: "kube-system", name: "target", uid: "ut", version: "9",
-                hash: if hm == 1 { ow.hash[..] } else { "0000000000000000000000000000000000000000" },
-                set_id: if om == 1 { ow.set_id[..] } else { "foreign" },
-                owner_gvk: ow.owner_gvk, owner_name: ow.owner_name, owner_ns: ow.owner_ns,
+                ns:          "kube-system", name: "target", uid: "ut", version: "9",
+                hash:        if hm == 1 { ow.hash[..] } else { "0000000000000000000000000000000000000000" },
+                set_id:      if om == 1 { ow.set_id[..] } else { "foreign" },
+                owner_gvk:   ow.owner_gvk, owner_name: ow.owner_name, owner_ns: ow.owner_ns,
                 prune_false: pf == 1,
             });
         }
         if sib == 1 {
             existing.push(cloud_controller::ObjectItem {
-                ns: "kube-system", name: "foreign-cm", uid: "uf", version: "2",
-                hash: "1111111111111111111111111111111111111111", set_id: "other",
+                ns:        "kube-system", name: "foreign-cm", uid: "uf", version: "2",
+                hash:      "1111111111111111111111111111111111111111", set_id: "other",
                 owner_gvk: ow.owner_gvk, owner_name: "other", owner_ns: "kube-system", prune_false: false,
             });
         }

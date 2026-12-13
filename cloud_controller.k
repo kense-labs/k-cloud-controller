@@ -54,13 +54,13 @@ fn reconcile(fd: i64, host: const u8[:], ns: const u8[:], name: const u8[:], tar
 
 // Lasso bounded controller workqueue (dedupe, dirty-while-processing re-enqueue, rate limit, shutdown).
 struct WQEntry {
-    active:     bool     = false,
-    queued:     bool     = false,
-    processing: bool     = false,
-    dirty:      bool     = false,
-    requeues:   i64      = 0,
-    ready_ms:   i64      = 0,
-    seq:        i64      = 0,
+    active:     bool      = false,
+    queued:     bool      = false,
+    processing: bool      = false,
+    dirty:      bool      = false,
+    requeues:   i64       = 0,
+    ready_ms:   i64       = 0,
+    seq:        i64       = 0,
     key:        u8[..128] = "",
 }
 struct WorkQueue {
@@ -238,9 +238,9 @@ struct ObjectItem {
 }
 // Action: 0=KEEP, 1=CREATE, 2=UPDATE, 3=DELETE.
 struct ApplyOp {
-    action:  i64      = 0,
-    ns:      u8[..63] = "",
-    name:    u8[..63] = "",
+    action:  i64       = 0,
+    ns:      u8[..63]  = "",
+    name:    u8[..63]  = "",
     uid:     u8[..128] = "",
     version: u8[..255] = "",
 }
@@ -350,7 +350,7 @@ fn objectset_parse_list(raw: const u8[:], out: ObjectItem[>..]&) -> bool {
         let ons = json_str_of(anns, "objectset.rio.cattle.io/owner-namespace");
         if h.len > 40 || sid.len > 128 || ogvk.len > 128 || oname.len > 128 || ons.len > 63 { return false; }
         staged.push(ObjectItem {
-            ns: ns, name: name, uid: uid, version: rv, hash: h,
+            ns:     ns, name: name, uid: uid, version: rv, hash: h,
             set_id: sid, owner_gvk: ogvk, owner_name: oname, owner_ns: ons, prune_false: pf,
         });
         p .= p.next;
