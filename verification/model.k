@@ -255,12 +255,12 @@ fn main() {
             for nonroot_i in 2 {
                 for esc_i in 2 {
                     let pod = cloud_controller::PodSecSpec {
-                        host_network: false,
-                        host_pid: false,
-                        privileged: priv_i == 1,
+                        host_network:    false,
+                        host_pid:        false,
+                        privileged:      priv_i == 1,
                         run_as_non_root: nonroot_i == 1,
-                        allow_priv_esc: esc_i == 1,
-                        read_only_root: true,
+                        allow_priv_esc:  esc_i == 1,
+                        read_only_root:  true,
                     };
                     let lv = if lvl == 3 { -1 } else { lvl as i32 };
                     let ok = cloud_controller::psa_admit(lv, pod);
