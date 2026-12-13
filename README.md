@@ -2,7 +2,7 @@
 
 K0984 · 状态协调循环 · **实验性实现** · [MIT](LICENSE) · [生态目录](https://github.com/kense-labs/kense/tree/main/ecosystem)
 
-对 helm.cattle.io/v1 HelmChart 的 spec.chart 做单次协调。调用方提供已确认的快照与已连接套接字。缺失时创建，相同目标不写，修改携带 UID 与资源版本。仅在应答身份、版本和目标均匹配时发布新状态。每次调用接管连接，超时或冲突后须重新读取服务端状态。仅 HTTP/1.1 定长应答，未含 TLS、鉴权、自动重试、安装结果或其他字段协调。
+对 helm.cattle.io/v1 HelmChart 的 spec.chart 做单次协调，并新增面向 lasso 的有界控制器工作队列（去重、处理中标脏重排、指数退避与停机）与 Finalizer 生命周期判定，以及面向 wrangler/v3 的 ObjectSet SHA-1 归属哈希、四项注解全匹配校验、多对象增改删计划（保护 prune=false 与外部对象）和 ConfigMap 清单编解码。未覆盖无界并发队列、任意 CRD 策略合并补丁或跨命名空间 GC 控制器。
 
 ## 使用与验证
 
@@ -17,6 +17,6 @@ k verify
 k build --locked --offline
 ~~~
 
-六种响应状态、初始有无对象、两类 UID、版本、来源及命名空间，核对确认结果和失败保留。另以回环验证 POST、无写入、PATCH、409、超时和连接回收。未操作真实集群。
+保留原 192 项 HelmChart 确认判据，新增 48 项 WorkQueue 判据、16 项 Finalizer 判据、16 项 ObjectSet 哈希与归属判据、64 项多对象计划与剪枝保护组合及 16 项 ConfigMap 清单编解码判据，共 352 项。真实 kube-apiserver 多对象 Apply 与剪枝由主仓库独立联测覆盖。
 
 [设计](DESIGN.md)、[接口草案](API.md)和[验收规划](ACCEPTANCE.md)保留立项时的约定。已验证边界以当前证据为准。

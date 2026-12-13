@@ -1,19 +1,19 @@
 # 有限域契约验证
 
-- 实现提交 `36e607146953aa15edc33c3352d10726d03ef67a`，工具 `k v0.4.1-65-gaa152f5 (runtime ad0b647c1a57)`
-- [端到端程序](../tests/e2e.k) 通过。验证范围为对 helm.cattle.io/v1 HelmChart 的 spec.chart 做单次协调。调用方提供已确认的快照与已连接套接字。缺失时创建，相同目标不写，修改携带 UID 与资源版本。仅在应答身份、版本和目标均匹配时发布新状态。每次调用接管连接，超时或冲突后须重新读取服务端状态。仅 HTTP/1.1 定长应答，未含 TLS、鉴权、自动重试、安装结果或其他字段协调。
-- [独立判据及枚举](model.k) 生成 192 个观察值，期望为真的有 10 个，为假的有 182 个。
-- 输入边界为六种响应状态、初始有无对象、两类 UID、版本、来源及命名空间，核对确认结果和失败保留。另以回环验证 POST、无写入、PATCH、409、超时和连接回收。未操作真实集群。
-- 契约文件 SHA-256 为 `da2364ad608bd7ef8c1a63aed8be27e6c3347aba68213ea721dd227fa957e6ad`。
+- 实现提交 `9f99e54011264e4e08bad52d9120a42c1cae313c`，工具 `k v0.4.1-65-gaa152f5 (runtime ad0b647c1a57)`
+- [端到端程序](../tests/e2e.k) 通过。验证范围为对 helm.cattle.io/v1 HelmChart 的 spec.chart 做单次协调，并新增面向 lasso 的有界控制器工作队列（去重、处理中标脏重排、指数退避与停机）与 Finalizer 生命周期判定，以及面向 wrangler/v3 的 ObjectSet SHA-1 归属哈希、四项注解全匹配校验、多对象增改删计划（保护 prune=false 与外部对象）和 ConfigMap 清单编解码。未覆盖无界并发队列、任意 CRD 策略合并补丁或跨命名空间 GC 控制器。
+- [独立判据及枚举](model.k) 生成 352 个观察值，期望为真的有 146 个，为假的有 206 个。
+- 输入边界为保留原 192 项 HelmChart 确认判据，新增 48 项 WorkQueue 判据、16 项 Finalizer 判据、16 项 ObjectSet 哈希与归属判据、64 项多对象计划与剪枝保护组合及 16 项 ConfigMap 清单编解码判据，共 352 项。真实 kube-apiserver 多对象 Apply 与剪枝由主仓库独立联测覆盖。
+- 契约文件 SHA-256 为 `bdf37576b9a80222efa936349d7c3f86c7af94980c8ab55b75c00588ff825190`。
 
 ## 结果
 
 ```text
-states: 383 generated, 192 distinct, 0 left on queue, depth 2
-actions (times enabled): Done=191 Evaluate=191
+states: 703 generated, 352 distinct, 0 left on queue, depth 2
+actions (times enabled): Done=351 Evaluate=351
 VERDICT: PASS
-states: 385 generated, 193 distinct, 0 left on queue, depth 2
-actions (times enabled): Done=192 Evaluate=192
+states: 705 generated, 353 distinct, 0 left on queue, depth 2
+actions (times enabled): Done=352 Evaluate=352
 VERDICT: PASS
 ```
 
@@ -21,7 +21,7 @@ TLC 穷举前 N−1 和全部 N 个观察值。每个编号由 K 测试程序的
 
 ## 反例
 
-在临时副本把 `state.uid[..] != uid` 改为 `state.uid[..] == uid` 后，第 20 号观察值出现反例。预期 1，实际 0，后置条件 0。模型中反转 Observed 判断也触发 ContractHolds 违规。原始源码未被更改。
+在临时副本把 `        if objectset_owned(owner, ex) && !ex.prune_false {` 改为 `        if objectset_owned(owner, ex) {` 后，第 302 号观察值出现反例。预期 1，实际 0，后置条件 1。模型中反转 Observed 判断也触发 ContractHolds 违规。原始源码未被更改。
 
 ## 复核
 
