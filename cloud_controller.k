@@ -358,3 +358,82 @@ fn objectset_parse_list(raw: const u8[:], out: ObjectItem[>..]&) -> bool {
     for i in staged.len { out.push(staged[i]); }
     return true;
 }
+
+// ---- k8s.io/kubernetes Feature Gates & PodSecurity Admission ----
+
+struct FeatureGate {
+    name:    u8[..64] = "",
+    enabled: bool     = false,
+    locked:  bool     = false,
+}
+
+fn feature_gates_apply(spec: const u8[:], gates: FeatureGate[>..]&) -> bool {
+    if spec.len == 0 { return true; }
+    if spec.len > 4096 || contains(spec, 0) { return false; }
+    var work: FeatureGate[>..] = [];
+    var seen: bool[>..]        = [];
+    for i in gates.len {
+        work.push(gates[i]);
+        seen.push(false);
+    }
+    var pos: i64 = 0;
+    while pos <= spec.len {
+        var end = pos;
+        while end < spec.len && spec[end] != ',' { end += 1; }
+        let pair = spec[pos..end];
+        if pair.len == 0 { return false; }
+        let eq = find(pair, "=");
+        if eq <= 0 || eq + 1 >= pair.len { return false; }
+        let k = pair[0..eq];
+        let v = pair[eq + 1..];
+        var val = false;
+        if v == "true" { val = true; }
+        else if v == "false" { val = false; }
+        else { return false; }
+        var idx: i64 = -1;
+        for i in work.len {
+            if work[i].name[..] == k { idx = i; break; }
+        }
+        if idx < 0 || seen[idx] { return false; }
+        seen[idx] = true;
+        if work[idx].locked {
+            if work[idx].locked && work[idx].enabled != val { return false; }
+        }
+        work[idx].enabled = val;
+        if end == spec.len { break; }
+        pos = end + 1;
+    }
+    for i in work.len { gates[i] = work[i]; }
+    return true;
+}
+
+let PSA_PRIVILEGED: i32 = 0;
+let PSA_BASELINE:   i32 = 1;
+let PSA_RESTRICTED: i32 = 2;
+
+struct PodSecSpec {
+    host_network:    bool = false,
+    host_pid:        bool = false,
+    privileged:      bool = false,
+    run_as_non_root: bool = true,
+    allow_priv_esc:  bool = false,
+    read_only_root:  bool = true,
+}
+
+fn psa_parse_level(s: const u8[:]) -> i32 {
+    if s == "privileged" { return PSA_PRIVILEGED; }
+    if s == "baseline" { return PSA_BASELINE; }
+    if s == "restricted" { return PSA_RESTRICTED; }
+    return -1;
+}
+
+fn psa_admit(level: i32, pod: const PodSecSpec&) -> bool {
+    if level == PSA_PRIVILEGED { return true; }
+    if level == PSA_BASELINE {
+        return !pod.host_network && !pod.host_pid && !pod.privileged;
+    }
+    if level == PSA_RESTRICTED {
+        return !pod.host_network && !pod.host_pid && !pod.privileged && pod.run_as_non_root && !pod.allow_priv_esc;
+    }
+    return false;
+}

@@ -59,5 +59,27 @@ fn main() {
     var ops: cloud_controller::ApplyOp[>..] = [];
     assert(cloud_controller::objectset_plan(owner, [ex1, ex2, ex3, ex4], [des1, des2], ops) && ops.len == 5);
     assert(ops[0].action == 2 && ops[1].action == 1 && ops[2].action == 3 && ops[3].action == 0 && ops[4].action == 0);
+
+    // FeatureGate apply & locked protection
+    var gates: cloud_controller::FeatureGate[>..] = [
+        cloud_controller::FeatureGate { name: "JobReadyPods", enabled: true, locked: true },
+        cloud_controller::FeatureGate { name: "UserNamespacesSupport", enabled: false, locked: false },
+    ];
+    assert(cloud_controller::feature_gates_apply("UserNamespacesSupport=true,JobReadyPods=true", gates));
+    assert(gates[1].enabled && gates[0].enabled);
+    assert(!cloud_controller::feature_gates_apply("UserNamespacesSupport=false,JobReadyPods=false", gates));
+    assert(gates[1].enabled);
+
+    // PodSecurity Admission
+    assert(cloud_controller::psa_parse_level("restricted") == cloud_controller::PSA_RESTRICTED);
+    assert(cloud_controller::psa_parse_level("unknown") == -1);
+    let safe_pod = cloud_controller::PodSecSpec { .. };
+    let priv_pod = cloud_controller::PodSecSpec { privileged: true, .. };
+    let root_pod = cloud_controller::PodSecSpec { run_as_non_root: false, .. };
+    assert(cloud_controller::psa_admit(cloud_controller::PSA_RESTRICTED, safe_pod));
+    assert(!cloud_controller::psa_admit(cloud_controller::PSA_BASELINE, priv_pod));
+    assert(cloud_controller::psa_admit(cloud_controller::PSA_BASELINE, root_pod));
+    assert(!cloud_controller::psa_admit(cloud_controller::PSA_RESTRICTED, root_pod));
+    assert(!cloud_controller::psa_admit(-1, safe_pod));
     print("E2E OK");
 }

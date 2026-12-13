@@ -220,4 +220,57 @@ fn main() {
             else { parsed.len == 1 && parsed[0].prune_false == (i == 1) && cloud_controller::objectset_owned(ow, parsed[0]) };
         law(n, want, ok, post); n += 1;
     }
+
+    // 352..383 (32): feature_gates_apply (locked protection, atomic rollback, duplicate/unknown/bad bool)
+    for locked_i in 2 {
+        for init_en in 2 {
+            for target_en in 2 {
+                for spec_kind in 4 {
+                    var gs: cloud_controller::FeatureGate[>..] = [
+                        cloud_controller::FeatureGate { name: "Alpha", enabled: init_en == 1, locked: locked_i == 1 },
+                        cloud_controller::FeatureGate { name: "Beta", enabled: false, locked: false },
+                    ];
+                    let tv = if target_en == 1 { "true" } else { "false" };
+                    let sp: u8[>..] = if spec_kind == 0 { str("Alpha=", tv) }
+                        else if spec_kind == 1 { str("Beta=true,Alpha=", tv) }
+                        else if spec_kind == 2 { str("Alpha=", tv, ",Alpha=", tv) }
+                        else { str("Unknown=", tv) };
+                    let ok = cloud_controller::feature_gates_apply(sp[..], gs);
+                    let flip_locked = locked_i == 1 && init_en != target_en;
+                    let want = (spec_kind == 0 || spec_kind == 1) && !flip_locked;
+                    let post = if ok {
+                        gs[0].enabled == (target_en == 1) && gs[1].enabled == (spec_kind == 1)
+                    } else {
+                        gs[0].enabled == (init_en == 1) && !gs[1].enabled
+                    };
+                    law(n, want, ok, post); n += 1;
+                }
+            }
+        }
+    }
+
+    // 384..415 (32): psa_admit across 4 levels (privileged/baseline/restricted/invalid) x 8 pod postures
+    for lvl in 4 {
+        for priv_i in 2 {
+            for nonroot_i in 2 {
+                for esc_i in 2 {
+                    let pod = cloud_controller::PodSecSpec {
+                        host_network: false,
+                        host_pid: false,
+                        privileged: priv_i == 1,
+                        run_as_non_root: nonroot_i == 1,
+                        allow_priv_esc: esc_i == 1,
+                        read_only_root: true,
+                    };
+                    let lv = if lvl == 3 { -1 } else { lvl as i32 };
+                    let ok = cloud_controller::psa_admit(lv, pod);
+                    let want = if lvl == 0 { true }
+                        else if lvl == 1 { priv_i == 0 }
+                        else if lvl == 2 { priv_i == 0 && nonroot_i == 1 && esc_i == 0 }
+                        else { false };
+                    law(n, want, ok, true); n += 1;
+                }
+            }
+        }
+    }
 }
