@@ -27,3 +27,8 @@ controller_diagnostic(error) -> Diagnostic
 - `objectset_owned(owner, item)`：同时校验 `objectset.rio.cattle.io/hash` 标签以及 `id`、`owner-gvk`、`owner-name`、`owner-namespace` 四项注解全部一致，防止仅凭标签碰撞误删外部对象。
 - `objectset_plan(owner, existing, desired, ops_out)`：生成有序变更集（`1=CREATE`、`2=UPDATE`、`3=DELETE`、`0=KEEP`）；仅对不在期望集合、完全匹配归属且未标记 `objectset.rio.cattle.io/prune=false` 的现存对象生成 `DELETE`。
 - `objectset_cm_doc`、`objectset_parse_list`：为 `v1/ConfigMap` 注入 `objectset.rio.cattle.io/*` 标签与注解，以及解析 `ConfigMapList` JSON 供实时多对象 Apply 与剪枝使用。
+
+## Kubernetes Feature Gates 与 PodSecurity Admission（k8s.io/kubernetes）
+
+- `feature_gates_apply(spec, gates)`：解析逗号分隔的 `Gate=true,Gate2=false` 开关覆写；拒绝未知开关、重复键、非法布尔值以及企图改变 `locked=true` 锁定开关的值；失败时不修改调用方门控表。
+- `psa_parse_level(s)`、`psa_admit(level, pod)`：解析 `privileged`/`baseline`/`restricted` 级别（未知级别返回 `-1` 且准入默认拒绝）；`baseline` 拦截 `hostNetwork`/`hostPID`/`privileged`，`restricted` 额外要求 `runAsNonRoot=true` 且 `allowPrivilegeEscalation=false`。
