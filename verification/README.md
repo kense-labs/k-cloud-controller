@@ -1,6 +1,6 @@
 # 有限域契约验证
 
-- 实现提交 `f9b94a02c52219e163be2e79a076e71f48e3ce8d`，工具 `k v0.4.1-65-gaa152f5 (runtime ad0b647c1a57)`
+- 实现提交 `b5b71a2b9790af0f22340d8d9ea17750fd065527`，工具 `k v0.8.5 (runtime 05df1a2ae2ee)`
 - [端到端程序](../tests/e2e.k) 通过。验证范围为对 helm.cattle.io/v1 HelmChart 做单次协调，提供面向 lasso 的有界工作队列与 Finalizer 生命周期判定、面向 wrangler/v3 的 ObjectSet SHA-1 归属哈希与多对象增改删计划，并新增面向 k8s.io/kubernetes 的 FeatureGate 开关解析（锁定门控保护与原子应用）与 PodSecurity Admission（privileged/baseline/restricted）准入判定。
 - [独立判据及枚举](model.k) 生成 416 个观察值，期望为真的有 171 个，为假的有 245 个。
 - 输入边界为保留原 352 项 HelmChart、WorkQueue、Finalizer 与 ObjectSet 判据，新增 32 项 FeatureGate 覆写与锁定保护判据及 32 项 PodSecurity 准入判据，共 416 项。
