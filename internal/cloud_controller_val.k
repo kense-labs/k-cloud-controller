@@ -230,7 +230,7 @@ fn arr_len(p: const Pool&, arr_id: i64) -> i64 {
 
 fn arr_get(p: const Pool&, arr_id: i64, idx: i64) -> i64 {
     if arr_id < 0 || arr_id >= p.vals.len || p.vals[arr_id].kind != KIND_ARR { return -1; }
-    if idx < 0 || idx >= p.vals[arr_id].count { return -1; }
+    if idx < 0 { return -1; }
     var cur = p.vals[arr_id].first;
     var i = 0;
     while cur >= 0 {
@@ -548,71 +548,67 @@ recursive fn to_json_rec(p: const Pool&, id: i64, out: u8[>..]&, indent: i64, de
         out.push(']');
         return;
     }
-    if v.kind == KIND_OBJ {
-        if v.count == 0 { out.append("{}"); return; }
-        out.push('{');
-        if !sorted_keys {
+    if v.count == 0 { out.append("{}"); return; }
+    out.push('{');
+    if !sorted_keys {
+        var cur = v.first;
+        var first_elem = true;
+        while cur >= 0 {
+            if !first_elem { out.push(','); }
+            first_elem = false;
+            if indent > 0 {
+                out.push('\n');
+                emit_indent(out, (depth + 1) * indent);
+            }
+            json::format_string(out, sget(p, p.entries[cur].key));
+            out.append(if indent > 0 { ": " } else { ":" });
+            to_json_rec(p, p.entries[cur].val, out, indent, depth + 1, sorted_keys);
+            cur = p.entries[cur].next;
+        }
+    } else {
+        // Selection-emit keys in ascending byte order (matching Go encoding/json)
+        // without keeping growable locals across recursive calls.
+        var emitted:  i64 = 0;
+        var last_eid: i64 = -1;
+        while emitted < v.count {
+            var best_eid: i64 = -1;
             var cur = v.first;
-            var first_elem = true;
             while cur >= 0 {
-                if !first_elem { out.push(','); }
-                first_elem = false;
-                if indent > 0 {
-                    out.push('\n');
-                    emit_indent(out, (depth + 1) * indent);
+                let ks = sget(p, p.entries[cur].key);
+                var after_last = true;
+                if last_eid >= 0 {
+                    let lks = sget(p, p.entries[last_eid].key);
+                    let c = compare(ks, lks);
+                    if c < 0 || (c == 0 && cur <= last_eid) { after_last = false; }
                 }
-                json::format_string(out, sget(p, p.entries[cur].key));
-                out.append(if indent > 0 { ": " } else { ":" });
-                to_json_rec(p, p.entries[cur].val, out, indent, depth + 1, sorted_keys);
+                if after_last {
+                    if best_eid < 0 {
+                        best_eid = cur;
+                    } else {
+                        let bks = sget(p, p.entries[best_eid].key);
+                        let c = compare(ks, bks);
+                        if c < 0 || (c == 0 && cur < best_eid) { best_eid = cur; }
+                    }
+                }
                 cur = p.entries[cur].next;
             }
-        } else {
-            // Selection-emit keys in ascending byte order (matching Go encoding/json)
-            // without keeping growable locals across recursive calls.
-            var emitted:  i64 = 0;
-            var last_eid: i64 = -1;
-            while emitted < v.count {
-                var best_eid: i64 = -1;
-                var cur = v.first;
-                while cur >= 0 {
-                    let ks = sget(p, p.entries[cur].key);
-                    var after_last = true;
-                    if last_eid >= 0 {
-                        let lks = sget(p, p.entries[last_eid].key);
-                        let c = compare(ks, lks);
-                        if c < 0 || (c == 0 && cur <= last_eid) { after_last = false; }
-                    }
-                    if after_last {
-                        if best_eid < 0 {
-                            best_eid = cur;
-                        } else {
-                            let bks = sget(p, p.entries[best_eid].key);
-                            let c = compare(ks, bks);
-                            if c < 0 || (c == 0 && cur < best_eid) { best_eid = cur; }
-                        }
-                    }
-                    cur = p.entries[cur].next;
-                }
-                if best_eid < 0 { break; }
-                if emitted > 0 { out.push(','); }
-                if indent > 0 {
-                    out.push('\n');
-                    emit_indent(out, (depth + 1) * indent);
-                }
-                json::format_string(out, sget(p, p.entries[best_eid].key));
-                out.append(if indent > 0 { ": " } else { ":" });
-                to_json_rec(p, p.entries[best_eid].val, out, indent, depth + 1, sorted_keys);
-                last_eid = best_eid;
-                emitted += 1;
+            if emitted > 0 { out.push(','); }
+            if indent > 0 {
+                out.push('\n');
+                emit_indent(out, (depth + 1) * indent);
             }
+            json::format_string(out, sget(p, p.entries[best_eid].key));
+            out.append(if indent > 0 { ": " } else { ":" });
+            to_json_rec(p, p.entries[best_eid].val, out, indent, depth + 1, sorted_keys);
+            last_eid = best_eid;
+            emitted += 1;
         }
-        if indent > 0 {
-            out.push('\n');
-            emit_indent(out, depth * indent);
-        }
-        out.push('}');
-        return;
     }
+    if indent > 0 {
+        out.push('\n');
+        emit_indent(out, depth * indent);
+    }
+    out.push('}');
 }
 
 fn to_json(p: const Pool&, id: i64, out: u8[>..]&, indent: i64 = 0, sorted_keys: bool = false) {

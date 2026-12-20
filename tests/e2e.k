@@ -1,5 +1,6 @@
 import std;
 import cloud_controller from "..";
+import cloud_controller.internal.cloud_controller_val;
 import net;
 fn trial(l: i64, mode: i64, state: cloud_controller::Release&) {
     let fd = net::connect_tcp("127.0.0.1", net::local_port(l), 1000); assert(fd > 0);
@@ -81,5 +82,25 @@ fn main() {
     assert(cloud_controller::psa_admit(cloud_controller::PSA_BASELINE, root_pod));
     assert(!cloud_controller::psa_admit(cloud_controller::PSA_RESTRICTED, root_pod));
     assert(!cloud_controller::psa_admit(-1, safe_pod));
+    exercise_val_branches();
+    var wq = cloud_controller::WorkQueue { .. };
+    for wi in 64 { assert(cloud_controller::wq_add(wq, str("k", wi), 0) == 0); }
+    assert(cloud_controller::wq_add(wq, "overflow", 0) == -2);
+    var wq2 = cloud_controller::WorkQueue { .. }; var popped = str("");
+    assert(cloud_controller::wq_add_rate_limited(wq2, "r1", 0) == 0 && cloud_controller::wq_get(wq2, 10, popped) == 1 && cloud_controller::wq_done(wq2, "r1") && cloud_controller::wq_add(wq2, "r1", 20) == 0);
+    assert(cloud_controller::finalizer_plan(false, true, true) == 2 && cloud_controller::finalizer_plan(false, false, true) == 1);
+    assert(!cloud_controller::feature_gates_apply("JobReadyPods=maybe", gates));
     print("E2E OK");
+}
+fn exercise_val_branches() {
+    var vp = cloud_controller_val::Pool { .. };
+    let rich = "{\"a\":null,\"b\":true,\"c\":false,\"d\":-7,\"e\":1.5,\"f\":1.0,\"g\":[],\"h\":[1,2],\"i\":{},\"s\":\"\\\"\\\\\\/\\b\\f\\n\\r\\t\\u0041\\u00e9\\u4e2d\\uD83D\\uDE00\"}";
+    let rid, rerr = cloud_controller_val::parse_json(vp, rich);
+    assert(rid >= 0 && rerr.len == 0);
+    let bads = ["", "\"", "\"\\", "\"\\x\"", "\"\\u12\"", "\"\\uGGGG\"", "\"\x01\"", "{1}", "{\"a\"1}", "{\"a\":1", "{\"a\":1 2}", "{\"a\":@}", "[1", "[1 2]", "[@]", "-", "@", "1 2"];
+    for b in bads { let bid, berr = cloud_controller_val::parse_json(vp, b); assert(bid < 0 && berr.len > 0); }
+    let dup_id, dup_err = cloud_controller_val::parse_json(vp, "{\"a\":1,\"a\":2}"); assert(dup_id >= 0 && dup_err.len == 0);
+    let empty_sp = cloud_controller_val::intern(vp, ""); assert(empty_sp.len == 0);
+    assert(cloud_controller_val::as_str(vp, rid).len == 0 && cloud_controller_val::as_str(vp, -1).len == 0);
+    assert(cloud_controller_val::obj_get(vp, -1, "a") == -1 && cloud_controller_val::obj_get(vp, rid, "nope") == -1);
 }
