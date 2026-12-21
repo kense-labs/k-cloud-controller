@@ -4,7 +4,7 @@ import std;
 import net;
 import os;
 
-fn deliver(body: const u8[:], limit: i64, out: u8[>..]&) -> bool {
+inline fn deliver(body: const u8[:], limit: i64, out: u8[>..]&) -> bool {
     if body.len > limit { return false; } out.append(body); return true;
 }
 fn send(sock: i64, create: bool, body: const u8[:], host: const u8[:], target: const u8[:], limit: i64, timeout: i32, out: u8[>..]&) -> i64 {

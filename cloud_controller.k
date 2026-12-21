@@ -5,14 +5,14 @@ import .internal.controller_http;
 import net;
 import json;
 struct Release { ns: u8[..63] = "", name: u8[..63] = "", chart: u8[..2048] = "", uid: u8[..128] = "", version: u8[..255] = "" }
-fn controller_diagnostic(rc: i64) -> const u8[:] {
+inline fn controller_diagnostic(rc: i64) -> const u8[:] {
     if rc == 0 { return "ok"; } if rc == 409 { return "conflict, refresh snapshot"; } if rc > 0 { return "service refused"; } if rc == -3 { return "timeout, refetch before retry"; } if rc == -4 { return "unexpected response"; } return "invalid request or transport error";
 }
-fn label(s: const u8[:]) -> bool {
+inline fn label(s: const u8[:]) -> bool {
     if s.len == 0 || s.len > 63 || s[0] == 45 || s[s.len - 1] == 45 { return false; }
     for c in s { if !(c >= 97 && c <= 122) && !(c >= 48 && c <= 57) && c != 45 { return false; } } return true;
 }
-fn source(s: const u8[:]) -> bool {
+inline fn source(s: const u8[:]) -> bool {
     if s.len == 0 || s.len > 2048 { return false; } for c in s { if c <= 32 || c == 127 { return false; } } return true;
 }
 fn confirm(code: i64, body: const u8[:], ns: const u8[:], name: const u8[:], target: const u8[:], state: Release&, changed: bool&) -> i64 {
@@ -68,11 +68,11 @@ struct WorkQueue {
     next_seq: i64         = 1,
     shutdown: bool        = false,
 }
-fn wq_find(q: const WorkQueue&, key: const u8[:]) -> i64 {
+inline fn wq_find(q: const WorkQueue&, key: const u8[:]) -> i64 {
     for i in 64 { if q.items[i].active && q.items[i].key[..] == key { return i; } }
     return -1;
 }
-fn wq_free_slot(q: const WorkQueue&) -> i64 {
+inline fn wq_free_slot(q: const WorkQueue&) -> i64 {
     for i in 64 { if !q.items[i].active { return i; } }
     return -1;
 }
@@ -103,7 +103,7 @@ fn wq_add_after(q: WorkQueue&, key: const u8[:], now_ms: i64, delay_ms: i64) -> 
     q.next_seq += 1;
     return 0;
 }
-fn wq_add(q: WorkQueue&, key: const u8[:], now_ms: i64) -> i64 {
+inline fn wq_add(q: WorkQueue&, key: const u8[:], now_ms: i64) -> i64 {
     return wq_add_after(q, key, now_ms, 0);
 }
 fn wq_add_rate_limited(q: WorkQueue&, key: const u8[:], now_ms: i64) -> i64 {
@@ -169,7 +169,7 @@ fn wq_forget(q: WorkQueue&, key: const u8[:]) -> bool {
     }
     return true;
 }
-fn wq_shutdown(q: WorkQueue&) { q.shutdown = true; }
+inline fn wq_shutdown(q: WorkQueue&) { q.shutdown = true; }
 
 // Lasso finalizer lifecycle: 0=NOOP_GONE, 1=ADD_FINALIZER, 2=SYNC_ACTIVE, 3=REMOVE_FINALIZER, 4=KEEP_RETRY.
 fn finalizer_plan(deleting: bool, has_finalizer: bool, handler_ok: bool) -> i64 {
@@ -181,7 +181,7 @@ fn finalizer_plan(deleting: bool, has_finalizer: bool, handler_ok: bool) -> i64 
 }
 
 // Wrangler v3 ObjectSet SHA-1 hash, ownership verification, and multi-object apply/prune planner.
-fn rotl32(v: u32, n: u32) -> u32 { return (v << n) | (v >> (32 - n)); }
+inline fn rotl32(v: u32, n: u32) -> u32 { return (v << n) | (v >> (32 - n)); }
 fn sha1_hex(data: const u8[:], out: u8[>..]&) {
     var h0: u32 = 0x67452301; var h1: u32 = 0xefcdab89; var h2: u32 = 0x98badcfe; var h3: u32 = 0x10325476; var h4: u32 = 0xc3d2e1f0;
     var msg = str(data);
@@ -316,7 +316,7 @@ fn objectset_cm_doc(owner: const ObjectSetOwner&, ns: const u8[:], name: const u
     doc.append("}}");
     return doc;
 }
-fn json_str_of(obj: json::Node?, key: const u8[:]) -> const u8[:] {
+inline fn json_str_of(obj: json::Node?, key: const u8[:]) -> const u8[:] {
     let m = json::member(obj, key);
     let s, ok = json::as_string(m);
     return if ok { s } else { "" };
@@ -420,7 +420,7 @@ struct PodSecSpec {
     read_only_root:  bool = true,
 }
 
-fn psa_parse_level(s: const u8[:]) -> i32 {
+inline fn psa_parse_level(s: const u8[:]) -> i32 {
     if s == "privileged" { return PSA_PRIVILEGED; }
     if s == "baseline" { return PSA_BASELINE; }
     if s == "restricted" { return PSA_RESTRICTED; }
